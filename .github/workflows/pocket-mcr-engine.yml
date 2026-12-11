@@ -1,11 +1,11 @@
 # OCM R: Sunrise v0.9.1 -> aarch64 musl (statik) dedicated sunucu motoru + hazirlama araci
-# Cikti: ocm-r-sunrise-arm64 (sunrise-engine, sunrise-prepare, LICENSE dosyalari, loglar)
-name: ocm-r-sunrise
+# Cikti: pocket-mcr-engine-arm64 (sunrise-engine, sunrise-prepare, LICENSE dosyalari, loglar)
+name: pocket-mcr-engine
 on:
   workflow_dispatch:
   push:
-    branches: [ocmr-0.9.1]
-    paths: ['.github/workflows/ocm-r-sunrise.yml']
+    branches: [pocket-mcr-engine-0.1.4.1]
+    paths: ['.github/workflows/pocket-mcr-engine.yml']
 
 jobs:
   build:
@@ -25,7 +25,7 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             target
-          key: ocm-r-sunrise-${{ hashFiles('Cargo.lock') }}
+          key: pocket-mcr-engine-${{ hashFiles('Cargo.lock') }}
       - name: Motor (sunrise-client -> sunrise-engine)
         continue-on-error: true
         run: |
@@ -53,5 +53,5 @@ jobs:
           ls -la out
       - uses: actions/upload-artifact@v4
         with:
-          name: ocm-r-sunrise-arm64
+          name: pocket-mcr-engine-arm64
           path: out/
