@@ -1,0 +1,57 @@
+# OCM R: Sunrise v0.9.1 -> aarch64 musl (statik) dedicated sunucu motoru + hazirlama araci
+# Cikti: ocm-r-sunrise-arm64 (sunrise-engine, sunrise-prepare, LICENSE dosyalari, loglar)
+name: ocm-r-sunrise
+on:
+  workflow_dispatch:
+  push:
+    branches: [ocmr-0.9.1]
+    paths: ['.github/workflows/ocm-r-sunrise.yml']
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust hedefi + zig
+        run: |
+          rustup show
+          rustup target add aarch64-unknown-linux-musl
+          pip install ziglang
+          cargo install cargo-zigbuild --locked
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ocm-r-sunrise-${{ hashFiles('Cargo.lock') }}
+      - name: Motor (sunrise-client -> sunrise-engine)
+        continue-on-error: true
+        run: |
+          cargo zigbuild --release --target aarch64-unknown-linux-musl \
+            -p sunrise-game --bin sunrise-client \
+            --no-default-features --features sunrise-extras 2>&1 | tee engine.log
+      - name: Hazirlama araci (sunrise-prepare)
+        continue-on-error: true
+        run: |
+          cargo zigbuild --release --target aarch64-unknown-linux-musl \
+            -p sunrise-prepare --bin sunrise-prepare 2>&1 | tee prepare.log
+      - name: Topla
+        run: |
+          mkdir -p out
+          T=target/aarch64-unknown-linux-musl/release
+          [ -f $T/sunrise-client ] && cp $T/sunrise-client out/sunrise-engine || echo "sunrise-engine URETILEMEDI" > out/ENGINE_FAILED.txt
+          [ -f $T/sunrise-prepare ] && cp $T/sunrise-prepare out/ || echo "sunrise-prepare URETILEMEDI" > out/PREPARE_FAILED.txt
+          cp engine.log prepare.log out/ 2>/dev/null || true
+          cp LICENSE THIRD_PARTY_NOTICES.md out/ 2>/dev/null || true
+          cp -r LICENSES out/LICENSES 2>/dev/null || true
+          cp LICENSING.md out/ 2>/dev/null || true
+          for f in out/sunrise-engine out/sunrise-prepare; do
+            [ -f "$f" ] && { echo "== $f"; file "$f"; ls -l "$f"; readelf -d "$f" | grep NEEDED || echo "(dinamik bagimlilik yok)"; }
+          done
+          ls -la out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ocm-r-sunrise-arm64
+          path: out/
