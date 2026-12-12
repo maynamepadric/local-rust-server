@@ -1,0 +1,35 @@
+# Pocket MCR PC exe derlemesi. Etiket (örn. pocketmcr-v0.1.4.1) verilirse exe o release'e eklenir.
+name: pocketmcr-pc
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Exe'nin ekleneceği release etiketi (boş bırakılırsa sadece artifact)"
+        required: false
+        default: ""
+  push:
+    branches: [pocket-mcr-pc]
+    paths: ['pc/**', '.github/workflows/pocketmcr-pc.yml']
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: PyInstaller
+        run: |
+          pip install pyinstaller
+          pyinstaller --onefile --windowed --name PocketMCR-PC pc/pocketmcr_pc.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PocketMCR-PC
+          path: dist/PocketMCR-PC.exe
+      - name: Release'e ekle
+        if: ${{ github.event.inputs.release_tag != '' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload "${{ github.event.inputs.release_tag }}" dist/PocketMCR-PC.exe --clobber --repo "${{ github.repository }}"
