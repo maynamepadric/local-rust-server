@@ -442,7 +442,7 @@ class App:
 
 
 def terms_gate(root):
-    if cfg().get("terms") == 2: return True
+    if cfg().get("terms") == 2 or os.path.isfile(os.path.join(APP, "terms2.ok")): return True
     w = tk.Toplevel(root); w.title("Kullanıcı sözleşmesi"); w.geometry("680x560"); w.configure(bg=BG); w.grab_set()
     ttk.Label(w, text="Kullanıcı sözleşmesi", font=("Segoe UI", 15, "bold")).pack(anchor="w", padx=14, pady=(14, 6))
     t = tk.Text(w, wrap="word", bg="#0b1412", fg=FG, borderwidth=0, padx=12, pady=10, font=("Segoe UI", 10)); t.pack(fill="both", expand=True, padx=14, pady=4)
@@ -465,6 +465,8 @@ def terms_gate(root):
 
 def main():
     root = tk.Tk(); root.withdraw()
+    try: root.iconbitmap(os.path.join(getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__))), "icon.ico"))
+    except Exception: pass
     ttk.Style(root).theme_use("clam")
     if not terms_gate(root): root.destroy(); return
     root.deiconify(); App(root); root.mainloop()

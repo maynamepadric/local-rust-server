@@ -1,15 +1,18 @@
-# Pocket MCR PC exe derlemesi. Etiket (örn. pocketmcr-v0.1.4.1) verilirse exe o release'e eklenir.
+# Pocket MCR PC: exe + Windows kurulum sihirbazı (Setup). Etiket verilirse ikisi de o release'e eklenir.
 name: pocketmcr-pc
 on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: "Exe'nin ekleneceği release etiketi (boş bırakılırsa sadece artifact)"
+        description: "Dosyaların ekleneceği release etiketi (boş = sadece artifact)"
         required: false
         default: ""
   push:
     branches: [pocket-mcr-pc]
     paths: ['pc/**', '.github/workflows/pocketmcr-pc.yml']
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -22,14 +25,23 @@ jobs:
       - name: PyInstaller
         run: |
           pip install pyinstaller
-          pyinstaller --onefile --windowed --name PocketMCR-PC pc/pocketmcr_pc.py
+          pyinstaller --onefile --windowed --name PocketMCR-PC --icon pc/icon.ico --add-data "pc/icon.ico;." pc/pocketmcr_pc.py
+      - name: Inno Setup
+        shell: pwsh
+        run: |
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress; }
+          & $iscc pc\installer.iss
+          if ($LASTEXITCODE -ne 0) { exit 1 }
       - uses: actions/upload-artifact@v4
         with:
           name: PocketMCR-PC
-          path: dist/PocketMCR-PC.exe
+          path: |
+            dist/PocketMCR-PC.exe
+            out/PocketMCR-PC-Setup.exe
       - name: Release'e ekle
         if: ${{ github.event.inputs.release_tag != '' }}
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release upload "${{ github.event.inputs.release_tag }}" dist/PocketMCR-PC.exe --clobber --repo "${{ github.repository }}"
+        run: gh release upload "${{ github.event.inputs.release_tag }}" dist/PocketMCR-PC.exe out/PocketMCR-PC-Setup.exe --clobber --repo "${{ github.repository }}"
