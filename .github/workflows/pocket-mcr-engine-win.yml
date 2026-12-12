@@ -1,0 +1,57 @@
+# Pocket MCR: Windows (x86_64) motoru + hazırlama aracı. Kaynak: bu dal = Sunrise v0.9.1 + bizim iş akışı dosyalarımız.
+# Çıktı: pocket-mcr-win-0.1.4.1.zip (sunrise-engine.exe, sunrise-prepare.exe, root/, lisanslar). Mojang dosyası İÇERMEZ.
+name: pocket-mcr-engine-win
+on:
+  workflow_dispatch:
+  push:
+    branches: [pocket-mcr-pc]
+    paths: ['.github/workflows/pocket-mcr-engine-win.yml']
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust
+        shell: bash
+        run: rustup show
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: pocket-mcr-win-${{ hashFiles('Cargo.lock') }}
+      - name: Motor (sunrise-client -> sunrise-engine.exe)
+        continue-on-error: true
+        shell: bash
+        run: cargo build --release -p sunrise-game --bin sunrise-client --no-default-features --features sunrise-extras 2>&1 | tee engine.log
+      - name: Hazirlama araci (sunrise-prepare.exe)
+        continue-on-error: true
+        shell: bash
+        run: cargo build --release -p sunrise-prepare --bin sunrise-prepare 2>&1 | tee prepare.log
+      - name: Paketle
+        shell: bash
+        run: |
+          V=0.1.4.1
+          mkdir -p out/pkg/root/mods/sunrise/src/test
+          T=target/release
+          [ -f $T/sunrise-client.exe ] && cp $T/sunrise-client.exe out/pkg/sunrise-engine.exe || echo "sunrise-engine URETILEMEDI" > out/ENGINE_FAILED.txt
+          [ -f $T/sunrise-prepare.exe ] && cp $T/sunrise-prepare.exe out/pkg/ || echo "sunrise-prepare URETILEMEDI" > out/PREPARE_FAILED.txt
+          cp research-lock.json out/pkg/root/
+          cp -r mods/sunrise/src/test/java out/pkg/root/mods/sunrise/src/test/
+          cp LICENSE LICENSING.md THIRD_PARTY_NOTICES.md out/pkg/ 2>/dev/null || true
+          cp -r LICENSES out/pkg/LICENSES 2>/dev/null || true
+          SHA=$(git rev-parse --short=12 HEAD)
+          printf 'Pocket MCR Windows paketi %s\n- sunrise-engine.exe, sunrise-prepare.exe: Sunrise v0.9.1 (PolyForm Shield 1.0.0 + Sunrise Additional Terms 1.0). Kaynak: https://github.com/sunrise-org/sunrise ve https://github.com/maynamepadric/local-rust-server (dal pocket-mcr-pc, commit %s)\n- root/: Sunrise arac dosyalari\n- LICENSE, LICENSING.md, LICENSES/, THIRD_PARTY_NOTICES.md: Sunrise lisans metinleri (degistirilmeden)\nBu pakette Minecraft oyun dosyasi YOKTUR. Resmi bir Minecraft veya Sunrise urunu degildir.\n' "$V" "$SHA" > out/pkg/SOURCES.txt
+          cp engine.log prepare.log out/ 2>/dev/null || true
+          (cd out/pkg && 7z a -tzip ../pocket-mcr-win-$V.zip . >/dev/null)
+          ls -la out out/pkg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pocket-mcr-win
+          path: |
+            out/pocket-mcr-win-*.zip
+            out/*.log
+            out/*FAILED.txt
