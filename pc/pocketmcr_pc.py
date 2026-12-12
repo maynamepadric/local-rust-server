@@ -309,6 +309,15 @@ class App:
                 env = dict(os.environ, JAVA_HOME=JRE, TEMP=TMP, TMP=TMP, TMPDIR=TMP, JAVA_TOOL_OPTIONS="-Djava.io.tmpdir=" + TMP)
                 code = run_cmd([prep_exe(), "--server", "--server-jar", JARF, "--root", os.path.join(ENG, "root"), "--output", out, "--java-home", JRE], self.log, cwd=ENG, env=env)
                 if code != 0 or not os.path.isfile(os.path.join(out, RES_MARK)):
+                    try:
+                        ld = os.path.join(APP, "prepare-logs"); shutil.rmtree(ld, ignore_errors=True); os.makedirs(ld)
+                        for fn in os.listdir(out):
+                            if fn.endswith(".log"):
+                                shutil.copy(os.path.join(out, fn), ld)
+                                if fn.startswith("command-registries"):
+                                    self.log("---- %s (son satırlar) ----" % fn)
+                                    for l in open(os.path.join(out, fn), encoding="utf-8", errors="replace").read().splitlines()[-30:]: self.log(l)
+                    except Exception as e2: self.log("[log kopyalanamadı] %s" % e2)
                     shutil.rmtree(out, ignore_errors=True)
                     raise RuntimeError("Oyun dosyası hazırlama başarısız (kod %s). Konsoldaki son satırlara bakın." % code)
                 shutil.rmtree(RES, ignore_errors=True); os.replace(out, RES); shutil.rmtree(TMP, ignore_errors=True)
