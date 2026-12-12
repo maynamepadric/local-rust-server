@@ -5,9 +5,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Sunrise sürüm etiketi"
+        description: "Sunrise sürüm etiketi (boş = Nightly)"
         required: false
-        default: "26.3-0.1.0"
+        default: ""
   push:
     branches: [pocket-mcr-pc]
     paths: ['.github/workflows/pocketmcr-pc-test.yml']
@@ -20,9 +20,10 @@ jobs:
       - name: Kurulum
         shell: powershell
         run: |
-          $tag = "${{ github.event.inputs.tag }}"; if (-not $tag) { $tag = "26.3-0.1.0" }
+          $tag = "${{ github.event.inputs.tag }}"
           $dir = Join-Path $env:RUNNER_TEMP "sun"
-          & ([scriptblock]::Create((irm 'https://raw.githubusercontent.com/sunrise-org/sunrise/main/packaging/server/install.ps1'))) -Version $tag -Dir $dir
+          $sb = [scriptblock]::Create((irm 'https://raw.githubusercontent.com/sunrise-org/sunrise/main/packaging/server/install.ps1'))
+          if ($tag) { & $sb -Version $tag -Dir $dir } else { & $sb -Dir $dir }
           Write-Host "EXIT: $LASTEXITCODE"
           Get-ChildItem $dir -Recurse -Depth 2 | Select-Object -First 40 FullName
           "SUN=$dir" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV

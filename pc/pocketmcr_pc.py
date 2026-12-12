@@ -6,7 +6,7 @@ import tkinter as tk
 from tkinter import ttk, messagebox, simpledialog
 
 VERSION = "0.1.4.1"
-TAG = "26.3-0.1.0"  # Sunrise kararlı sürüm etiketi (resmi sürümler: github.com/sunrise-org/sunrise/releases). Değişirse buradan güncelle.
+TAG = ""  # boş = Sunrise'ın güncel Nightly sürümü (şu an kararlı sunucu sürümü yok). Kararlı etiket çıkınca buraya yaz (github.com/sunrise-org/sunrise/releases).
 INSTALL_URL = "https://raw.githubusercontent.com/sunrise-org/sunrise/main/packaging/server/install.ps1"
 APP = os.path.join(os.environ.get("LOCALAPPDATA", os.path.expanduser("~")), "PocketMCR")
 SUN = os.path.join(APP, "sunrise")
@@ -27,7 +27,7 @@ TERMS = (
     "4. Sunucu varsayılan olarak çevrimdışı (online-mode kapalı) çalışır; bu yüzden izin listesini (whitelist) açık tutmanız önerilir. "
     "Sunucunuza girenlerden ve paylaştığınız adresten siz sorumlusunuz.\n\n"
     "5. Kurulum internetten yaklaşık yüz MB'larca veri indirir ve Sunrise'ın kurulum betiği kullanıcı PATH'inize bir klasör ekler. Yönetici izni gerekmez.\n\n"
-    "6. Uygulama \"olduğu gibi\" sunulur, garanti yoktur; beta aşamasında veri kaybı olabilir. Dünyalarınızı yedekleyin.\n\n"
+    "6. Uygulama \"olduğu gibi\" sunulur, garanti yoktur; beta aşamasında veri kaybı olabilir. Şu an Sunrise'ın kararlı bir sunucu sürümü olmadığı için güncel Nightly (deneme) sürümü kurulur; bu sürüm her an değişebilir ve dünyalar sürümler arasında bozulabilir. Dünyalarınızı yedekleyin.\n\n"
     "7. Gizlilik: hesap istenmez, verileriniz bir sunucumuza gönderilmez. İndirme sırasında GitHub ve Mojang IP adresinizi görebilir.\n\n"
     "8. Kabul etmezseniz uygulamayı kullanmayın."
 )
@@ -156,13 +156,13 @@ class App:
 
     def setup(self):
         if not installed():
-            if not messagebox.askyesno("Kurulum", "Sunrise'ın resmi sunucusu (%s) GitHub'dan indirilip %s klasörüne kurulacak. Devam edilsin mi?" % (TAG, SUN)): return
+            if not messagebox.askyesno("Kurulum", "Sunrise'ın resmi sunucusu (%s) GitHub'dan indirilip %s klasörüne kurulacak. Devam edilsin mi?" % (TAG or "güncel Nightly deneme sürümü", SUN)): return
         def work():
             if not installed():
                 self.log("[Kurulum] Sunrise indiriliyor…")
-                ps = "& ([scriptblock]::Create((irm '%s'))) -Version '%s' -Dir '%s'" % (INSTALL_URL, TAG, SUN)
+                ps = "& ([scriptblock]::Create((irm '%s'))) %s-Dir '%s'" % (INSTALL_URL, ("-Version '%s' " % TAG) if TAG else "", SUN)
                 code = run_cmd(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", ps], self.log)
-                if code != 0 or not installed(): raise RuntimeError("Kurulum başarısız (kod %s). Sürüm etiketi (%s) yanlış olabilir." % (code, TAG))
+                if code != 0 or not installed(): raise RuntimeError("Kurulum başarısız (kod %s). İnternet bağlantısını kontrol edin ve tekrar deneyin." % code)
             if not inited():
                 self.log("[Hazırlık] Oyun dosyaları hazırlanıyor (birkaç dakika sürebilir)…")
                 name = {}
