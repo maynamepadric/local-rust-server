@@ -11,12 +11,12 @@ ENG_URL = "https://github.com/maynamepadric/local-rust-server/releases/download/
 ENG_SHA256 = "01392cc0973eb14b2005a98fe35ecd6e09538f34da1e5212dc7a61b07402987a"
 JAR_URL = "https://piston-data.mojang.com/v1/objects/33680f5f2ac32864d6d7cf5e56a705fdb3e05f4c/server.jar"
 JAR_SHA1 = "33680f5f2ac32864d6d7cf5e56a705fdb3e05f4c"
-JRE_URL = "https://api.adoptium.net/v3/binary/latest/21/ga/windows/x64/jre/hotspot/normal/eclipse"
+JRE_URL = "https://api.adoptium.net/v3/binary/latest/25/ga/windows/x64/jre/hotspot/normal/eclipse"
 RES_MARK = "block-behaviours.json"
 
 APP = os.path.join(os.environ.get("LOCALAPPDATA", os.path.expanduser("~")), "PocketMCR")
 ENG = os.path.join(APP, "engine")
-JRE = os.path.join(APP, "jre")
+JRE = os.path.join(APP, "jre25")
 RES = os.path.join(APP, "res")
 SRV = os.path.join(APP, "server")
 TMP = os.path.join(APP, "tmp")
@@ -36,7 +36,7 @@ TERMS = (
     "(github.com/maynamepadric/local-rust-server, dal pocket-mcr-pc). Bu uygulama bir Sunrise ürünü değildir.\n\n"
     "3. İNDİRİLECEKLER (kurulum internetten yaklaşık 200-300 MB indirir, en az 1 GB boş alan gerekir):\n"
     "   - Motor ve hazırlama aracı: github.com/maynamepadric/local-rust-server\n"
-    "   - Java çalışma ortamı (Eclipse Temurin 21): adoptium.net\n"
+    "   - Java çalışma ortamı (Eclipse Temurin 25): adoptium.net\n"
     "   - Oyun sunucu dosyası (server.jar): Mojang'ın sunucusu; bilgisayarınızda hazırlanır, kimseye dağıtılmaz.\n"
     "   Hepsi siz onayladıktan sonra, yönetici izni gerekmeden %LOCALAPPDATA%\\PocketMCR klasörüne iner.\n\n"
     "4. Minecraft: Java Edition'ın resmî ve yasal bir kopyasına sahip olduğunuzu ve Mojang EULA'sına (https://aka.ms/MinecraftEULA) uyacağınızı kabul edersiniz.\n\n"
@@ -286,8 +286,9 @@ class App:
                 open(os.path.join(ENG, ".tag"), "w").write(ENG_TAG)
                 os.remove(z)
                 shutil.rmtree(RES, ignore_errors=True)  # motor değiştiyse oyun dosyaları yeniden hazırlanır
+            shutil.rmtree(os.path.join(APP, "jre"), ignore_errors=True)  # eski Java 21
             if not os.path.isfile(java_exe()):
-                self.log("[Kurulum] Java çalışma ortamı indiriliyor (Eclipse Temurin 21)…")
+                self.log("[Kurulum] Java çalışma ortamı indiriliyor (Eclipse Temurin 25)…")
                 z = os.path.join(APP, "jre.zip")
                 download(JRE_URL, z, lambda f: self.setp("Java indiriliyor… %d%%" % (f * 100), 0.2 + f * 0.2))
                 self.setp("Java açılıyor…", 0.4)
