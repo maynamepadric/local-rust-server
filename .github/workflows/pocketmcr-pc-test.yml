@@ -1,0 +1,50 @@
+# Pocket MCR PC: Sunrise kurulumunu ve sunucu komutlarını Windows'ta otomatik dener (arayüz açılmaz).
+# Amaç: sürüm etiketi (TAG) var mı, install.ps1 / sunrise-server init-run-stop çalışıyor mu.
+name: pocketmcr-pc-test
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Sunrise sürüm etiketi"
+        required: false
+        default: "26.3-0.1.0"
+  push:
+    branches: [pocket-mcr-pc]
+    paths: ['.github/workflows/pocketmcr-pc-test.yml']
+
+jobs:
+  smoke:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - name: Kurulum
+        shell: powershell
+        run: |
+          $tag = "${{ github.event.inputs.tag }}"; if (-not $tag) { $tag = "26.3-0.1.0" }
+          $dir = Join-Path $env:RUNNER_TEMP "sun"
+          & ([scriptblock]::Create((irm 'https://raw.githubusercontent.com/sunrise-org/sunrise/main/packaging/server/install.ps1'))) -Version $tag -Dir $dir
+          Write-Host "EXIT: $LASTEXITCODE"
+          Get-ChildItem $dir -Recurse -Depth 2 | Select-Object -First 40 FullName
+          "SUN=$dir" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+      - name: init (oyun dosyaları hazırlanır)
+        shell: cmd
+        run: |
+          mkdir "%RUNNER_TEMP%\srv"
+          call "%SUN%\bin\sunrise-server.cmd" init --dir "%RUNNER_TEMP%\srv" --eula --world world --port 25565 --whitelist --player TestUser --op TestUser --yes
+          echo EXIT: %ERRORLEVEL%
+          dir "%RUNNER_TEMP%\srv"
+      - name: config set
+        shell: cmd
+        run: |
+          call "%SUN%\bin\sunrise-server.cmd" config set server.online_mode=false --dir "%RUNNER_TEMP%\srv"
+          echo EXIT: %ERRORLEVEL%
+      - name: run 60 sn, sonra stop
+        shell: powershell
+        run: |
+          $srv = Join-Path $env:RUNNER_TEMP "srv"
+          $p = Start-Process -FilePath "cmd.exe" -ArgumentList "/c `"$env:SUN\bin\sunrise-server.cmd`" run --dir `"$srv`" > `"$srv\run.log`" 2>&1" -PassThru
+          Start-Sleep -Seconds 60
+          Get-Content "$srv\run.log" -Tail 40
+          Write-Host "port 25565 dinleniyor mu:"; (Test-NetConnection -ComputerName 127.0.0.1 -Port 25565).TcpTestSucceeded
+          & cmd /c "`"$env:SUN\bin\sunrise-server.cmd`" stop --dir `"$srv`""
+          Write-Host "STOP EXIT: $LASTEXITCODE"
