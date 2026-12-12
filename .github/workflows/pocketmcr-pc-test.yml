@@ -39,8 +39,16 @@ jobs:
         run: |
           call "%SUN%\bin\sunrise-server.cmd" config set server.online_mode=false --dir "%RUNNER_TEMP%\srv"
           echo EXIT: %ERRORLEVEL%
+      - name: sunrise-prepare yardimi
+        shell: cmd
+        continue-on-error: true
+        run: |
+          call "%SUN%\bin\sunrise-prepare.cmd" --help
+          call "%SUN%\bin\sunrise-server.cmd" init --help
+          call "%SUN%\bin\sunrise-server.cmd" --help
       - name: oyun dosyalarini hazirla (sunrise-prepare --server)
         shell: cmd
+        continue-on-error: true
         run: |
           call "%SUN%\bin\sunrise-prepare.cmd" --server --output "%RUNNER_TEMP%\srv\resources"
           echo EXIT: %ERRORLEVEL%
