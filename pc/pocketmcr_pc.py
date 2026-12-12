@@ -1,60 +1,74 @@
-# Pocket MCR PC: Sunrise'ın resmi dedicated sunucusunu (sunrise-server) yöneten küçük arayüz.
+# Pocket MCR PC: Sunrise v0.9.1 tabanlı motoru (bizim derlememiz) Windows'ta çalıştıran küçük arayüz.
 # Sunrise: https://github.com/sunrise-org/sunrise (PolyForm Shield 1.0.0 + Sunrise Additional Terms 1.0). Resmi bir Sunrise/Minecraft ürünü değildir.
-# Motor bu uygulamayla DAĞITILMAZ: Sunrise'ın kendi kurulum betiğiyle, resmi sürümlerinden indirilir.
-import os, sys, json, socket, subprocess, threading, time
+# Motor bu exe'nin içinde DEĞİL: kullanıcı onayladıktan sonra github.com/maynamepadric/local-rust-server sürümünden indirilir.
+import os, sys, json, socket, subprocess, threading, time, hashlib, shutil, zipfile, urllib.request, uuid
 import tkinter as tk
 from tkinter import ttk, messagebox, simpledialog
 
 VERSION = "0.1.4.1"
-TAG = ""  # boş = Sunrise'ın güncel Nightly sürümü (şu an kararlı sunucu sürümü yok). Kararlı etiket çıkınca buraya yaz (github.com/sunrise-org/sunrise/releases).
-INSTALL_URL = "https://raw.githubusercontent.com/sunrise-org/sunrise/main/packaging/server/install.ps1"
+ENG_TAG = "pocket-mcr-win-0.1.4.1"
+ENG_URL = "https://github.com/maynamepadric/local-rust-server/releases/download/pocket-mcr-engine-win-0.1.4.1/pocket-mcr-win-0.1.4.1.zip"
+ENG_SHA256 = "01392cc0973eb14b2005a98fe35ecd6e09538f34da1e5212dc7a61b07402987a"
+JAR_URL = "https://piston-data.mojang.com/v1/objects/33680f5f2ac32864d6d7cf5e56a705fdb3e05f4c/server.jar"
+JAR_SHA1 = "33680f5f2ac32864d6d7cf5e56a705fdb3e05f4c"
+JRE_URL = "https://api.adoptium.net/v3/binary/latest/21/ga/windows/x64/jre/hotspot/normal/eclipse"
+RES_MARK = "block-behaviours.json"
+
 APP = os.path.join(os.environ.get("LOCALAPPDATA", os.path.expanduser("~")), "PocketMCR")
-SUN = os.path.join(APP, "sunrise")
+ENG = os.path.join(APP, "engine")
+JRE = os.path.join(APP, "jre")
+RES = os.path.join(APP, "res")
 SRV = os.path.join(APP, "server")
+TMP = os.path.join(APP, "tmp")
+JARF = os.path.join(APP, "server.jar")
 CFGF = os.path.join(APP, "config.json")
 PIDF = os.path.join(APP, "server.pid")
 CF = 0x08000000 if os.name == "nt" else 0  # CREATE_NO_WINDOW
-BG, FG, MUTED, ACC = "#101b19", "#e6f0ee", "#8aa39e", "#2fbf9b"
+
+BG, PANEL, FG, MUTED, ACC, ACC2, RED, LINE = "#0f1a18", "#16241f", "#e6f0ee", "#8aa39e", "#2fbf9b", "#27a584", "#e5584f", "#223530"
 
 TERMS = (
     "POCKET MCR PC - KULLANICI SÖZLEŞMESİ VE BİLGİLENDİRME\n\n"
-    "1. Bu uygulama, bilgisayarınızda kendi Minecraft: Java Edition sunucunuzu çalıştırmanıza yarayan ücretsiz, açık kaynaklı bir araçtır. "
+    "1. Bu uygulama, bilgisayarınızda kendi Minecraft: Java Edition sunucunuzu çalıştırmanıza yarayan ücretsiz bir araçtır. "
     "Resmî bir Minecraft ürünü değildir; Mojang, Microsoft veya Sunrise ile bağlantılı ya da onlar tarafından onaylanmış değildir.\n\n"
-    "2. Motor Sunrise'dır (https://github.com/sunrise-org/sunrise; PolyForm Shield 1.0.0 + Sunrise Additional Terms 1.0). "
-    "Bu uygulama motoru içermez ve dağıtmaz: ilk kurulumda Sunrise'ın resmi sürümleri GitHub'dan, kendi kurulum betiğiyle indirilir "
-    "(siz onayladıktan sonra). Oyun dosyası (server.jar) Mojang'ın sunucusundan bilgisayarınıza inip orada hazırlanır.\n\n"
-    "3. Minecraft: Java Edition'ın resmî ve yasal bir kopyasına sahip olduğunuzu ve Mojang'ın EULA'sına uyacağınızı kabul edersiniz.\n\n"
-    "4. Sunucu varsayılan olarak çevrimdışı (online-mode kapalı) çalışır; bu yüzden izin listesini (whitelist) açık tutmanız önerilir. "
+    "2. Motor Sunrise'a dayanır (https://github.com/sunrise-org/sunrise; PolyForm Shield 1.0.0 + Sunrise Additional Terms 1.0). "
+    "Pocket MCR, Sunrise v0.9.1 kaynağından derlenmiş bir sürüm kullanır; derlemenin kaynağı herkese açıktır "
+    "(github.com/maynamepadric/local-rust-server, dal pocket-mcr-pc). Bu uygulama bir Sunrise ürünü değildir.\n\n"
+    "3. İNDİRİLECEKLER (kurulum internetten yaklaşık 200-300 MB indirir, en az 1 GB boş alan gerekir):\n"
+    "   - Motor ve hazırlama aracı: github.com/maynamepadric/local-rust-server\n"
+    "   - Java çalışma ortamı (Eclipse Temurin 21): adoptium.net\n"
+    "   - Oyun sunucu dosyası (server.jar): Mojang'ın sunucusu; bilgisayarınızda hazırlanır, kimseye dağıtılmaz.\n"
+    "   Hepsi siz onayladıktan sonra, yönetici izni gerekmeden %LOCALAPPDATA%\\PocketMCR klasörüne iner.\n\n"
+    "4. Minecraft: Java Edition'ın resmî ve yasal bir kopyasına sahip olduğunuzu ve Mojang EULA'sına (https://aka.ms/MinecraftEULA) uyacağınızı kabul edersiniz.\n\n"
+    "5. Sunucu varsayılan olarak çevrimdışı modda (online-mode kapalı) çalışır; bu yüzden izin listesi (whitelist) açık gelir ve açık tutmanız önerilir. "
     "Sunucunuza girenlerden ve paylaştığınız adresten siz sorumlusunuz.\n\n"
-    "5. Kurulum internetten yaklaşık yüz MB'larca veri indirir ve Sunrise'ın kurulum betiği kullanıcı PATH'inize bir klasör ekler. Yönetici izni gerekmez.\n\n"
-    "6. Uygulama \"olduğu gibi\" sunulur, garanti yoktur; beta aşamasında veri kaybı olabilir. Şu an Sunrise'ın kararlı bir sunucu sürümü olmadığı için güncel Nightly (deneme) sürümü kurulur; bu sürüm her an değişebilir ve dünyalar sürümler arasında bozulabilir. Dünyalarınızı yedekleyin.\n\n"
-    "7. Gizlilik: hesap istenmez, verileriniz bir sunucumuza gönderilmez. İndirme sırasında GitHub ve Mojang IP adresinizi görebilir.\n\n"
-    "8. Kabul etmezseniz uygulamayı kullanmayın."
+    "6. Uygulama \"olduğu gibi\" sunulur, garanti yoktur; beta aşamasında veri kaybı olabilir. Motor hâlâ gelişmektedir; dünyalarınızı yedekleyin.\n\n"
+    "7. Gizlilik: hesap istenmez, verileriniz bir sunucumuza gönderilmez. İndirme sırasında GitHub, Adoptium ve Mojang IP adresinizi görebilir.\n\n"
+    "8. Bu metin bilgilendirme amaçlıdır, hukuki danışmanlık değildir. Kabul etmezseniz uygulamayı kullanmayın."
 )
 
 
+# ---------- yardımcılar ----------
 def cfg():
-    try:
-        return json.load(open(CFGF, encoding="utf-8"))
-    except Exception:
-        return {}
+    try: return json.load(open(CFGF, encoding="utf-8"))
+    except Exception: return {}
 
 def save_cfg(c):
     os.makedirs(APP, exist_ok=True)
     json.dump(c, open(CFGF, "w", encoding="utf-8"))
 
-def sun(*a):
-    return ["cmd", "/c", os.path.join(SUN, "bin", "sunrise-server.cmd")] + [str(x) for x in a]
+def eng_exe(): return os.path.join(ENG, "sunrise-engine.exe")
+def prep_exe(): return os.path.join(ENG, "sunrise-prepare.exe")
+def java_exe(): return os.path.join(JRE, "bin", "java.exe")
 
-def installed():
-    return os.path.isfile(os.path.join(SUN, "bin", "sunrise-server.cmd"))
+def engine_ok():
+    try: tag = open(os.path.join(ENG, ".tag")).read().strip()
+    except Exception: tag = ""
+    return tag == ENG_TAG and os.path.isfile(eng_exe()) and os.path.isfile(prep_exe())
 
-def inited():
-    return os.path.isfile(os.path.join(SRV, "server.toml"))
-
-def prepared():
-    d = os.path.join(SRV, "resources")
-    return os.path.isdir(d) and bool(os.listdir(d))
+def prepared(): return os.path.isfile(os.path.join(RES, RES_MARK))
+def inited(): return os.path.isfile(os.path.join(SRV, "server.properties"))
+def ready(): return engine_ok() and prepared() and inited()
 
 def port_free(p):
     s = socket.socket(); s.settimeout(1)
@@ -84,141 +98,262 @@ def single_instance():
     try: _LOCK.bind(("127.0.0.1", 47654)); return True
     except OSError: return False
 
-def run_cmd(args, on_line):
-    """Komutu çalıştırır, çıktıyı satır satır verir, çıkış kodunu döndürür."""
-    p = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace", creationflags=CF)
+def run_cmd(args, on_line, cwd=None, env=None):
+    p = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace", creationflags=CF, cwd=cwd, env=env)
     for l in p.stdout: on_line(l.rstrip())
     return p.wait()
 
+def offline_uuid(name):
+    b = bytearray(hashlib.md5(("OfflinePlayer:" + name).encode("utf-8")).digest())
+    b[6] = (b[6] & 0x0f) | 0x30; b[8] = (b[8] & 0x3f) | 0x80
+    return str(uuid.UUID(bytes=bytes(b)))
 
+def read_props():
+    d = {}
+    try:
+        for l in open(os.path.join(SRV, "server.properties"), encoding="utf-8"):
+            if "=" in l and not l.startswith("#"):
+                k, v = l.rstrip("\n").split("=", 1); d[k] = v
+    except Exception: pass
+    return d
+
+def write_props(d):
+    os.makedirs(SRV, exist_ok=True)
+    with open(os.path.join(SRV, "server.properties"), "w", encoding="utf-8") as f:
+        for k, v in d.items(): f.write("%s=%s\n" % (k, v))
+
+def jload(n):
+    try: return json.load(open(os.path.join(SRV, n), encoding="utf-8"))
+    except Exception: return []
+
+def jsave(n, v):
+    os.makedirs(SRV, exist_ok=True)
+    json.dump(v, open(os.path.join(SRV, n), "w", encoding="utf-8"), indent=2)
+
+def download(url, dest, cb, sha256=None, sha1=None):
+    os.makedirs(os.path.dirname(dest), exist_ok=True)
+    tmp = dest + ".part"
+    req = urllib.request.Request(url, headers={"User-Agent": "PocketMCR-PC/" + VERSION})
+    h256, h1 = hashlib.sha256(), hashlib.sha1()
+    with urllib.request.urlopen(req, timeout=60) as r, open(tmp, "wb") as f:
+        total = int(r.headers.get("Content-Length") or 0); got = 0; last = 0
+        while True:
+            b = r.read(256 * 1024)
+            if not b: break
+            f.write(b); h256.update(b); h1.update(b); got += len(b)
+            if total and time.time() - last > 0.3: cb(got / total); last = time.time()
+    if sha256 and h256.hexdigest() != sha256: os.remove(tmp); raise RuntimeError("İndirilen dosya doğrulanamadı (sha256). Tekrar deneyin.")
+    if sha1 and h1.hexdigest() != sha1: os.remove(tmp); raise RuntimeError("İndirilen dosya doğrulanamadı (sha1). Tekrar deneyin.")
+    os.replace(tmp, dest); cb(1.0)
+
+
+# ---------- arayüz ----------
 class App:
     def __init__(self, root):
         self.r = root; self.proc = None; self.busy = False
-        root.title("Pocket MCR PC " + VERSION); root.geometry("760x560"); root.configure(bg=BG)
+        root.title("Pocket MCR PC " + VERSION); root.geometry("820x600"); root.minsize(700, 480); root.configure(bg=BG)
         root.protocol("WM_DELETE_WINDOW", self.close)
-        st = ttk.Style(); st.theme_use("clam")
-        st.configure("TNotebook", background=BG); st.configure("TFrame", background=BG)
-        st.configure("TLabel", background=BG, foreground=FG); st.configure("TButton", padding=6)
-        self.nb = ttk.Notebook(root); self.nb.pack(fill="both", expand=True, padx=8, pady=8)
+        self.style()
+        self.status = tk.StringVar(); self.addr = tk.StringVar(); self.step = tk.StringVar()
+        self.header(); self.progress()
+        self.nb = ttk.Notebook(root); self.nb.pack(fill="both", expand=True, padx=14, pady=(4, 14))
         self.p1, self.p2, self.p3 = ttk.Frame(self.nb), ttk.Frame(self.nb), ttk.Frame(self.nb)
-        self.nb.add(self.p1, text="Sunucu"); self.nb.add(self.p2, text="Oyuncular"); self.nb.add(self.p3, text="Ayarlar")
-        self.build_server(); self.build_players(); self.build_settings()
-        self.refresh()
+        self.nb.add(self.p1, text="  Konsol  "); self.nb.add(self.p2, text="  Oyuncular  "); self.nb.add(self.p3, text="  Ayarlar  ")
+        self.build_console(); self.build_players(); self.build_settings()
+        self.refresh(); self.tick()
 
-    # ---------- genel ----------
+    def style(self):
+        st = ttk.Style(); st.theme_use("clam")
+        st.configure(".", background=BG, foreground=FG, fieldbackground=PANEL, bordercolor=LINE, lightcolor=LINE, darkcolor=LINE, font=("Segoe UI", 10))
+        st.configure("TFrame", background=BG); st.configure("TLabel", background=BG, foreground=FG)
+        st.configure("TNotebook", background=BG, borderwidth=0, tabmargins=(0, 0, 0, 0))
+        st.configure("TNotebook.Tab", background=BG, foreground=MUTED, padding=(14, 8), borderwidth=0)
+        st.map("TNotebook.Tab", background=[("selected", PANEL)], foreground=[("selected", ACC)])
+        st.configure("TButton", background=PANEL, foreground=FG, padding=(12, 7), borderwidth=0, focusthickness=0)
+        st.map("TButton", background=[("active", LINE), ("disabled", BG)], foreground=[("disabled", "#4d625d")])
+        st.configure("Acc.TButton", background=ACC, foreground="#07130f", font=("Segoe UI", 11, "bold"), padding=(20, 9))
+        st.map("Acc.TButton", background=[("active", ACC2), ("disabled", LINE)], foreground=[("disabled", "#4d625d")])
+        st.configure("Red.TButton", background=RED, foreground="#ffffff", font=("Segoe UI", 11, "bold"), padding=(20, 9))
+        st.map("Red.TButton", background=[("active", "#c94840"), ("disabled", LINE)])
+        st.configure("TEntry", fieldbackground=PANEL, foreground=FG, insertcolor=FG, padding=6, borderwidth=0)
+        st.configure("TCheckbutton", background=BG, foreground=FG)
+        st.map("TCheckbutton", background=[("active", BG)])
+        st.configure("Horizontal.TProgressbar", background=ACC, troughcolor=PANEL, borderwidth=0, thickness=6)
+        st.configure("Treeview", background=PANEL, fieldbackground=PANEL, foreground=FG, borderwidth=0, rowheight=26)
+        st.map("Treeview", background=[("selected", LINE)])
+
+    def header(self):
+        h = ttk.Frame(self.r); h.pack(fill="x", padx=14, pady=(14, 8))
+        left = ttk.Frame(h); left.pack(side="left")
+        ttk.Label(left, text="Pocket MCR", font=("Segoe UI", 18, "bold")).pack(anchor="w")
+        row = ttk.Frame(left); row.pack(anchor="w")
+        self.dot = tk.Canvas(row, width=12, height=12, bg=BG, highlightthickness=0); self.dot.pack(side="left", pady=2)
+        self.dotc = self.dot.create_oval(2, 2, 10, 10, fill=MUTED, outline="")
+        ttk.Label(row, textvariable=self.status, foreground=MUTED).pack(side="left", padx=(6, 0))
+        right = ttk.Frame(h); right.pack(side="right")
+        self.btn = ttk.Button(right, text="Kur", style="Acc.TButton", command=self.main_action); self.btn.pack(anchor="e")
+        a = ttk.Frame(right); a.pack(anchor="e", pady=(6, 0))
+        ttk.Label(a, textvariable=self.addr, foreground=MUTED).pack(side="left")
+        ttk.Button(a, text="Kopyala", command=self.copy_addr).pack(side="left", padx=(8, 0))
+
+    def progress(self):
+        f = ttk.Frame(self.r); f.pack(fill="x", padx=14)
+        self.pb = ttk.Progressbar(f, maximum=1.0, mode="determinate"); self.pb.pack(fill="x")
+        ttk.Label(f, textvariable=self.step, foreground=MUTED, font=("Segoe UI", 9)).pack(anchor="w", pady=(2, 4))
+
     def log(self, s):
         self.r.after(0, lambda: (self.txt.insert("end", s + "\n"), self.txt.see("end")))
 
-    def bg(self, fn, done=None):
+    def setp(self, text, frac=None):
+        def f():
+            self.step.set(text)
+            if frac is not None: self.pb["value"] = frac
+        self.r.after(0, f)
+
+    def bg(self, fn):
         if self.busy: return
         self.busy = True; self.refresh()
         def w():
             try: fn()
-            except Exception as e: self.log("[HATA] %s" % e)
+            except Exception as e: self.log("[HATA] %s" % e); self.setp("Hata: %s" % e, 0)
             finally:
                 self.busy = False
-                self.r.after(0, lambda: (self.refresh(), done() if done else None))
+                self.r.after(0, self.refresh)
         threading.Thread(target=w, daemon=True).start()
 
-    def running(self):
-        return self.proc is not None and self.proc.poll() is None
+    def running(self): return self.proc is not None and self.proc.poll() is None
+    def port(self): return str(cfg().get("port", "25565"))
 
     def refresh(self):
         run = self.running()
-        if not installed(): self.status.set("Motor kurulu değil")
-        elif not inited() or not prepared(): self.status.set("Sunucu henüz hazırlanmadı")
-        else: self.status.set("Çalışıyor" if run else "Durdu")
-        self.btn_setup.configure(state="normal" if not self.busy and (not installed() or not inited() or not prepared()) else "disabled")
-        self.btn_start.configure(state="normal" if not self.busy and not run and inited() and prepared() else "disabled")
-        self.btn_stop.configure(state="normal" if run else "disabled")
-        self.addr.set("Adres (aynı ağ): %s:%s" % (local_ip(), self.port()))
+        if self.busy: txt, col = "Çalışıyor…", "#e0b040"
+        elif not ready(): txt, col = "Kurulum gerekli", MUTED
+        elif run: txt, col = "Sunucu çalışıyor", ACC
+        else: txt, col = "Sunucu durdu", MUTED
+        self.status.set(txt); self.dot.itemconfig(self.dotc, fill=col)
+        if run: self.btn.configure(text="Durdur", style="Red.TButton", state="normal")
+        elif not ready(): self.btn.configure(text="Kur", style="Acc.TButton", state="disabled" if self.busy else "normal")
+        else: self.btn.configure(text="Başlat", style="Acc.TButton", state="disabled" if self.busy else "normal")
+        self.addr.set("%s:%s" % (local_ip(), self.port()))
 
-    def port(self):
-        return cfg().get("port", "25565")
+    def tick(self):
+        self.refresh() if not self.busy else None
+        self.r.after(3000, self.tick)
 
-    # ---------- sunucu sekmesi ----------
-    def build_server(self):
-        top = ttk.Frame(self.p1); top.pack(fill="x", padx=8, pady=8)
-        self.status = tk.StringVar(); self.addr = tk.StringVar()
-        ttk.Label(top, textvariable=self.status, font=("Segoe UI", 12, "bold")).pack(side="left")
-        ttk.Label(top, textvariable=self.addr, foreground=MUTED).pack(side="right")
-        bar = ttk.Frame(self.p1); bar.pack(fill="x", padx=8)
-        self.btn_setup = ttk.Button(bar, text="Kur / Hazırla", command=self.setup); self.btn_setup.pack(side="left", padx=(0, 6))
-        self.btn_start = ttk.Button(bar, text="Başlat", command=self.start); self.btn_start.pack(side="left", padx=(0, 6))
-        self.btn_stop = ttk.Button(bar, text="Durdur", command=self.stop); self.btn_stop.pack(side="left", padx=(0, 6))
-        ttk.Button(bar, text="Sunucu klasörü", command=lambda: self.open_dir(SRV)).pack(side="left")
-        self.txt = tk.Text(self.p1, bg="#0b1412", fg=FG, insertbackground=FG, height=18, wrap="word"); self.txt.pack(fill="both", expand=True, padx=8, pady=8)
-        cf = ttk.Frame(self.p1); cf.pack(fill="x", padx=8, pady=(0, 8))
-        self.cmd = tk.StringVar(); e = ttk.Entry(cf, textvariable=self.cmd); e.pack(side="left", fill="x", expand=True)
+    def copy_addr(self):
+        self.r.clipboard_clear(); self.r.clipboard_append(self.addr.get()); self.step.set("Adres kopyalandı")
+
+    def main_action(self):
+        if self.running(): self.stop()
+        elif not ready(): self.setup()
+        else: self.start()
+
+    # ---------- konsol ----------
+    def build_console(self):
+        self.txt = tk.Text(self.p1, bg="#0b1412", fg="#cfe3de", insertbackground=FG, wrap="word", borderwidth=0, font=("Consolas", 10), padx=10, pady=8)
+        sb = ttk.Scrollbar(self.p1, command=self.txt.yview); self.txt.configure(yscrollcommand=sb.set)
+        cf = ttk.Frame(self.p1); cf.pack(side="bottom", fill="x", padx=8, pady=8)
+        self.cmd = tk.StringVar(); e = ttk.Entry(cf, textvariable=self.cmd); e.pack(side="left", fill="x", expand=True, ipady=3)
         e.bind("<Return>", lambda ev: self.send())
-        ttk.Button(cf, text="Gönder", command=self.send).pack(side="left", padx=(6, 0))
+        ttk.Button(cf, text="Gönder", command=self.send).pack(side="left", padx=(8, 0))
+        ttk.Button(cf, text="Sunucu klasörü", command=lambda: self.open_dir(SRV)).pack(side="left", padx=(8, 0))
+        sb.pack(side="right", fill="y"); self.txt.pack(fill="both", expand=True)
 
     def open_dir(self, d):
         os.makedirs(d, exist_ok=True)
         try: os.startfile(d)
         except Exception: pass
 
+    # ---------- kurulum ----------
     def setup(self):
-        if not installed():
-            if not messagebox.askyesno("Kurulum", "Sunrise'ın resmi sunucusu (%s) GitHub'dan indirilip %s klasörüne kurulacak. Devam edilsin mi?" % (TAG or "güncel Nightly deneme sürümü", SUN)): return
+        c = cfg()
+        if not c.get("owner"):
+            nm = simpledialog.askstring("Oyuncu adı", "Sizin Minecraft oyuncu adınız (sunucu sahibi / operatör):", parent=self.r)
+            nm = (nm or "").strip()
+            if not nm: return
+            if not messagebox.askyesno("Mojang EULA", "Mojang'ın EULA'sını (https://aka.ms/MinecraftEULA) okudum ve kabul ediyorum.", parent=self.r): return
+            c["owner"] = nm; save_cfg(c)
+        owner = c["owner"]
+
         def work():
-            if not installed():
-                self.log("[Kurulum] Sunrise indiriliyor…")
-                ps = "& ([scriptblock]::Create((irm '%s'))) %s-Dir '%s'" % (INSTALL_URL, ("-Version '%s' " % TAG) if TAG else "", SUN)
-                code = run_cmd(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", ps], self.log)
-                if code != 0 or not installed(): raise RuntimeError("Kurulum başarısız (kod %s). İnternet bağlantısını kontrol edin ve tekrar deneyin." % code)
-            if not inited():
-                self.log("[Hazırlık] Oyun dosyaları hazırlanıyor (birkaç dakika sürebilir)…")
-                name = {}
-                self.r.after(0, lambda: name.setdefault("n", simpledialog.askstring("Oyuncu adı", "Sizin Minecraft oyuncu adınız (sunucu sahibi/operatör):", parent=self.r)))
-                while "n" not in name: time.sleep(0.2)
-                nm = (name["n"] or "").strip()
-                if not nm: raise RuntimeError("Oyuncu adı gerekli")
-                ok = {}
-                self.r.after(0, lambda: ok.setdefault("v", messagebox.askyesno("Mojang EULA", "Mojang'ın EULA'sını (https://aka.ms/MinecraftEULA) okudum ve kabul ediyorum.", parent=self.r)))
-                while "v" not in ok: time.sleep(0.2)
-                if not ok["v"]: raise RuntimeError("EULA kabul edilmedi")
-                os.makedirs(SRV, exist_ok=True)
-                code = run_cmd(sun("init", "--dir", SRV, "--eula", "--world", "world", "--port", self.port(), "--whitelist", "--player", nm, "--op", nm, "--yes"), self.log)
-                if code != 0 or not inited(): raise RuntimeError("Hazırlık başarısız (kod %s)" % code)
-                run_cmd(sun("config", "set", "server.online_mode=false", "--dir", SRV), self.log)
-                c = cfg(); c["owner"] = nm; save_cfg(c)
+            if not engine_ok():
+                self.log("[Kurulum] Motor indiriliyor (yaklaşık 60 MB)…")
+                z = os.path.join(APP, "engine.zip")
+                download(ENG_URL, z, lambda f: self.setp("Motor indiriliyor… %d%%" % (f * 100), f * 0.2), sha256=ENG_SHA256)
+                self.setp("Motor açılıyor…", 0.2)
+                shutil.rmtree(ENG, ignore_errors=True)
+                with zipfile.ZipFile(z) as zf: zf.extractall(ENG)
+                open(os.path.join(ENG, ".tag"), "w").write(ENG_TAG)
+                os.remove(z)
+                shutil.rmtree(RES, ignore_errors=True)  # motor değiştiyse oyun dosyaları yeniden hazırlanır
+            if not os.path.isfile(java_exe()):
+                self.log("[Kurulum] Java çalışma ortamı indiriliyor (Eclipse Temurin 21)…")
+                z = os.path.join(APP, "jre.zip")
+                download(JRE_URL, z, lambda f: self.setp("Java indiriliyor… %d%%" % (f * 100), 0.2 + f * 0.2))
+                self.setp("Java açılıyor…", 0.4)
+                t = os.path.join(APP, "jre.tmp"); shutil.rmtree(t, ignore_errors=True)
+                with zipfile.ZipFile(z) as zf: zf.extractall(t)
+                top = [os.path.join(t, d) for d in os.listdir(t)]
+                src = next((p for p in top if os.path.isfile(os.path.join(p, "bin", "java.exe"))), None)
+                if not src: raise RuntimeError("Java paketi beklenmedik biçimde.")
+                shutil.rmtree(JRE, ignore_errors=True); shutil.move(src, JRE); shutil.rmtree(t, ignore_errors=True); os.remove(z)
             if not prepared():
-                self.log("[Hazırlık] Oyun dosyaları hazırlanıyor: Mojang'ın sunucu dosyası indirilir, birkaç dakika sürebilir…")
-                out = os.path.join(SRV, "resources")
-                code = run_cmd(["cmd", "/c", os.path.join(SUN, "bin", "sunrise-prepare.cmd"), "--server", "--output", out], self.log)
-                if code != 0 or not prepared(): raise RuntimeError("Oyun dosyası hazırlama başarısız (kod %s). Günlükteki son satırlara bakın." % code)
+                if not os.path.isfile(JARF):
+                    self.log("[Kurulum] Mojang sunucu dosyası indiriliyor…")
+                    download(JAR_URL, JARF, lambda f: self.setp("server.jar indiriliyor… %d%%" % (f * 100), 0.4 + f * 0.15), sha1=JAR_SHA1)
+                self.log("[Hazırlık] Oyun dosyaları hazırlanıyor (birkaç dakika sürebilir)…")
+                self.setp("Oyun dosyaları hazırlanıyor… (birkaç dakika)", 0.6)
+                os.makedirs(TMP, exist_ok=True)
+                out = RES + ".tmp"; shutil.rmtree(out, ignore_errors=True)
+                env = dict(os.environ, JAVA_HOME=JRE, TEMP=TMP, TMP=TMP, TMPDIR=TMP, JAVA_TOOL_OPTIONS="-Djava.io.tmpdir=" + TMP)
+                code = run_cmd([prep_exe(), "--server", "--server-jar", JARF, "--root", os.path.join(ENG, "root"), "--output", out, "--java-home", JRE], self.log, cwd=ENG, env=env)
+                if code != 0 or not os.path.isfile(os.path.join(out, RES_MARK)):
+                    shutil.rmtree(out, ignore_errors=True)
+                    raise RuntimeError("Oyun dosyası hazırlama başarısız (kod %s). Konsoldaki son satırlara bakın." % code)
+                shutil.rmtree(RES, ignore_errors=True); os.replace(out, RES); shutil.rmtree(TMP, ignore_errors=True)
+            if not inited():
+                p = {"server-port": self.port(), "online-mode": "false", "white-list": "true", "enforce-whitelist": "true",
+                     "motd": cfg().get("motd", "Pocket MCR"), "max-players": cfg().get("max_players", "10"), "view-distance": cfg().get("view_distance", "8"),
+                     "level-name": "world"}
+                write_props(p)
+                open(os.path.join(SRV, "eula.txt"), "w").write("eula=true\n")
+                u = offline_uuid(owner)
+                jsave("whitelist.json", [{"uuid": u, "name": owner}])
+                jsave("ops.json", [{"uuid": u, "name": owner, "level": 4, "bypassesPlayerLimit": False}])
             self.log("[Tamam] Hazır. Başlat'a basabilirsiniz.")
+            self.setp("Hazır", 1.0)
         self.bg(work)
 
+    # ---------- çalıştırma ----------
     def start(self):
-        if self.running() or not inited() or not prepared(): return
+        if self.running() or not ready(): return
         kill_orphan()
-        run_cmd(sun("stop", "--dir", SRV), lambda l: None)
         pt = int(self.port())
         if not port_free(pt):
             messagebox.showerror("Port dolu", "Port %d başka bir programda açık. Ayarlar sekmesinden farklı bir port seçin." % pt); return
-        self.proc = subprocess.Popen(sun("run", "--dir", SRV), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                                     text=True, encoding="utf-8", errors="replace", creationflags=CF)
+        p = read_props(); p["server-port"] = str(pt); write_props(p)
+        self.proc = subprocess.Popen([eng_exe(), "--resources", RES, "--dedicated", "--nogui", "--port", str(pt)], cwd=SRV, stdin=subprocess.PIPE,
+                                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace", creationflags=CF)
         try: open(PIDF, "w").write(str(self.proc.pid))
         except Exception: pass
-        self.log("[Pocket MCR] Sunucu başlatılıyor…")
+        self.log("[Pocket MCR] Sunucu başlatılıyor…"); self.setp("Sunucu çalışıyor", 0)
         def rd():
-            p = self.proc
-            for l in p.stdout: self.log(l.rstrip())
-            p.wait()
+            pr = self.proc
+            for l in pr.stdout: self.log(l.rstrip())
+            pr.wait()
             try: os.remove(PIDF)
             except Exception: pass
-            self.log("[Pocket MCR] Sunucu durdu (kod %s)" % p.returncode)
+            self.log("[Pocket MCR] Sunucu durdu (kod %s)" % pr.returncode)
             self.r.after(0, self.refresh)
         threading.Thread(target=rd, daemon=True).start(); self.refresh()
 
     def send(self, c=None):
-        c = c if c is not None else self.cmd.get().strip()
+        user = c is None
+        c = (self.cmd.get().strip() if user else c)
         if not c or not self.running(): return
         try: self.proc.stdin.write(c + "\n"); self.proc.stdin.flush()
         except Exception: pass
-        if c is not None: self.cmd.set("")
+        if user: self.cmd.set("")
 
     def stop(self):
         if not self.running(): return
@@ -227,54 +362,64 @@ class App:
             for _ in range(40):
                 if not self.running(): return
                 time.sleep(0.5)
-            run_cmd(sun("stop", "--dir", SRV), lambda l: None)
             if self.running(): kill_pid(self.proc.pid)
         threading.Thread(target=w, daemon=True).start()
 
     # ---------- oyuncular ----------
     def build_players(self):
-        f = ttk.Frame(self.p2); f.pack(fill="x", padx=8, pady=8)
-        self.pname = tk.StringVar(); ttk.Label(f, text="Oyuncu adı:").pack(side="left")
-        ttk.Entry(f, textvariable=self.pname, width=24).pack(side="left", padx=6)
-        ttk.Button(f, text="İzin listesine ekle", command=lambda: self.wl("add")).pack(side="left", padx=(0, 6))
-        ttk.Button(f, text="Çıkar", command=lambda: self.wl("remove")).pack(side="left", padx=(0, 6))
-        ttk.Button(f, text="Listele", command=lambda: self.wl("list")).pack(side="left")
-        self.wlon = tk.BooleanVar(value=True)
-        ttk.Checkbutton(self.p2, text="İzin listesi (whitelist) açık", variable=self.wlon, command=lambda: self.wl("on" if self.wlon.get() else "off")).pack(anchor="w", padx=8)
-        self.pout = tk.Text(self.p2, bg="#0b1412", fg=FG, height=18); self.pout.pack(fill="both", expand=True, padx=8, pady=8)
+        f = ttk.Frame(self.p2); f.pack(fill="x", padx=10, pady=10)
+        self.pname = tk.StringVar(); ttk.Label(f, text="Oyuncu adı").pack(side="left")
+        e = ttk.Entry(f, textvariable=self.pname, width=24); e.pack(side="left", padx=8, ipady=3); e.bind("<Return>", lambda ev: self.wl_add())
+        ttk.Button(f, text="Ekle", command=self.wl_add).pack(side="left", padx=(0, 6))
+        ttk.Button(f, text="Seçileni çıkar", command=self.wl_remove).pack(side="left")
+        self.wlon = tk.BooleanVar(value=read_props().get("white-list", "true") == "true")
+        ttk.Checkbutton(self.p2, text="İzin listesi (whitelist) açık  -  kapalıyken herkes girebilir", variable=self.wlon, command=self.wl_toggle).pack(anchor="w", padx=12)
+        self.tree = ttk.Treeview(self.p2, columns=("n",), show="headings", selectmode="browse"); self.tree.heading("n", text="İzinli oyuncular")
+        self.tree.pack(fill="both", expand=True, padx=10, pady=10)
+        self.wl_load()
 
-    def wl(self, act):
+    def wl_load(self):
+        for i in self.tree.get_children(): self.tree.delete(i)
+        for e in jload("whitelist.json"): self.tree.insert("", "end", values=(e.get("name", ""),))
+
+    def wl_add(self):
+        n = self.pname.get().strip()
+        if not n or not inited(): return
+        w = [e for e in jload("whitelist.json") if e.get("name", "").lower() != n.lower()]
+        w.append({"uuid": offline_uuid(n), "name": n}); jsave("whitelist.json", w)
+        if self.running(): self.send("whitelist reload")
+        self.pname.set(""); self.wl_load()
+
+    def wl_remove(self):
+        s = self.tree.selection()
+        if not s: return
+        n = self.tree.item(s[0], "values")[0]
+        jsave("whitelist.json", [e for e in jload("whitelist.json") if e.get("name") != n])
+        if self.running(): self.send("whitelist reload")
+        self.wl_load()
+
+    def wl_toggle(self):
         if not inited(): return
-        a = ["whitelist", act]
-        if act in ("add", "remove"):
-            n = self.pname.get().strip()
-            if not n: return
-            a.append(n)
-        a += ["--dir", SRV]
-        def w():
-            out = []; run_cmd(sun(*a), out.append)
-            self.r.after(0, lambda: (self.pout.insert("end", "\n".join(out) + "\n"), self.pout.see("end")))
-        threading.Thread(target=w, daemon=True).start()
+        p = read_props(); v = "true" if self.wlon.get() else "false"
+        p["white-list"] = v; p["enforce-whitelist"] = v; write_props(p)
+        if self.running(): messagebox.showinfo("Pocket MCR", "Değişiklik sunucu yeniden başlatılınca geçerli olur.")
 
     # ---------- ayarlar ----------
     def build_settings(self):
-        f = ttk.Frame(self.p3); f.pack(fill="x", padx=12, pady=12)
+        f = ttk.Frame(self.p3); f.pack(fill="x", padx=16, pady=16)
         self.v = {k: tk.StringVar() for k in ("port", "motd", "max_players", "view_distance")}
         c = cfg(); self.v["port"].set(c.get("port", "25565")); self.v["motd"].set(c.get("motd", "Pocket MCR")); self.v["max_players"].set(c.get("max_players", "10")); self.v["view_distance"].set(c.get("view_distance", "8"))
         for i, (k, t) in enumerate((("port", "Port"), ("motd", "Sunucu açıklaması"), ("max_players", "En çok oyuncu"), ("view_distance", "Görüş mesafesi"))):
-            ttk.Label(f, text=t).grid(row=i, column=0, sticky="w", pady=4); ttk.Entry(f, textvariable=self.v[k], width=30).grid(row=i, column=1, padx=8)
-        ttk.Button(f, text="Kaydet (sunucu durmuşken)", command=self.save_settings).grid(row=5, column=0, columnspan=2, pady=10, sticky="w")
-        ttk.Label(self.p3, text="Sunrise ve Pocket MCR hakkında: github.com/sunrise-org/sunrise · Resmi bir Minecraft veya Sunrise ürünü değildir.", foreground=MUTED).pack(anchor="w", padx=12)
+            ttk.Label(f, text=t).grid(row=i, column=0, sticky="w", pady=6); ttk.Entry(f, textvariable=self.v[k], width=32).grid(row=i, column=1, padx=12, ipady=3)
+        ttk.Button(f, text="Kaydet", command=self.save_settings).grid(row=5, column=0, columnspan=2, pady=12, sticky="w")
+        ttk.Label(self.p3, text="Sunrise tabanlıdır: github.com/sunrise-org/sunrise  ·  Resmî bir Minecraft veya Sunrise ürünü değildir.", foreground=MUTED, font=("Segoe UI", 9)).pack(anchor="w", padx=16)
 
     def save_settings(self):
         if self.running(): messagebox.showinfo("Pocket MCR", "Önce sunucuyu durdurun."); return
         c = cfg(); c.update({k: v.get().strip() for k, v in self.v.items()}); save_cfg(c)
         if inited():
-            def w():
-                for key, k in (("server.port", "port"), ("server.motd", "motd"), ("server.max_players", "max_players"), ("server.view_distance", "view_distance")):
-                    run_cmd(sun("config", "set", "%s=%s" % (key, c[k]), "--dir", SRV), self.log)
-                self.log("[Ayarlar] kaydedildi")
-            self.bg(w)
+            p = read_props(); p.update({"server-port": c["port"], "motd": c["motd"], "max-players": c["max_players"], "view-distance": c["view_distance"]}); write_props(p)
+        self.refresh(); self.step.set("Ayarlar kaydedildi")
 
     def close(self):
         if self.running():
@@ -287,19 +432,22 @@ class App:
 
 
 def terms_gate(root):
-    if cfg().get("terms") == 1: return True
-    w = tk.Toplevel(root); w.title("Kullanıcı sözleşmesi"); w.geometry("640x520"); w.configure(bg=BG); w.grab_set()
-    t = tk.Text(w, wrap="word", bg="#0b1412", fg=FG); t.pack(fill="both", expand=True, padx=10, pady=10)
+    if cfg().get("terms") == 2: return True
+    w = tk.Toplevel(root); w.title("Kullanıcı sözleşmesi"); w.geometry("680x560"); w.configure(bg=BG); w.grab_set()
+    ttk.Label(w, text="Kullanıcı sözleşmesi", font=("Segoe UI", 15, "bold")).pack(anchor="w", padx=14, pady=(14, 6))
+    t = tk.Text(w, wrap="word", bg="#0b1412", fg=FG, borderwidth=0, padx=12, pady=10, font=("Segoe UI", 10)); t.pack(fill="both", expand=True, padx=14, pady=4)
     t.insert("1.0", TERMS); t.configure(state="disabled")
     ok = tk.BooleanVar(); res = {"v": False}
-    cb = ttk.Checkbutton(w, text="Okudum, anladım ve kabul ediyorum", variable=ok, state="disabled"); cb.pack(anchor="w", padx=10)
-    b = ttk.Button(w, text="Kabul et ve devam et", state="disabled"); b.pack(pady=8)
+    ttk.Label(w, text="Kabul düğmesi, metni sonuna kadar kaydırınca açılır.", foreground=MUTED, font=("Segoe UI", 9)).pack(anchor="w", padx=14)
+    cb = ttk.Checkbutton(w, text="Okudum, anladım ve kabul ediyorum", variable=ok, state="disabled"); cb.pack(anchor="w", padx=14, pady=4)
+    b = ttk.Button(w, text="Kabul et ve devam et", style="Acc.TButton", state="disabled"); b.pack(pady=10)
     def chk(*_):
-        if t.yview()[1] >= 0.99: cb.configure(state="normal")
-        b.configure(state="normal" if ok.get() and t.yview()[1] >= 0.99 else "disabled")
+        end = t.yview()[1] >= 0.99
+        if end: cb.configure(state="normal")
+        b.configure(state="normal" if ok.get() and end else "disabled")
         w.after(300, chk)
     def go():
-        c = cfg(); c["terms"] = 1; save_cfg(c); res["v"] = True; w.destroy()
+        c = cfg(); c["terms"] = 2; save_cfg(c); res["v"] = True; w.destroy()
     b.configure(command=go); chk()
     root.wait_window(w)
     return res["v"]
@@ -307,6 +455,7 @@ def terms_gate(root):
 
 def main():
     root = tk.Tk(); root.withdraw()
+    ttk.Style(root).theme_use("clam")
     if not terms_gate(root): root.destroy(); return
     root.deiconify(); App(root); root.mainloop()
 
