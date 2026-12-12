@@ -1,4 +1,4 @@
-# Pocket MCR PC: exe + Windows kurulum sihirbazı (Setup). Etiket verilirse ikisi de o release'e eklenir.
+# Pocket MCR PC: exe + Windows kurulum sihirbazı (Setup). Etiket verilirse yalnızca Setup exe o release'e eklenir (APK ile aynı sürüm çatısı).
 name: pocketmcr-pc
 on:
   workflow_dispatch:
@@ -38,10 +38,10 @@ jobs:
           name: PocketMCR-PC
           path: |
             dist/PocketMCR-PC.exe
-            out/PocketMCR-PC-Setup.exe
+            out/*-Setup.exe
       - name: Release'e ekle
         if: ${{ github.event.inputs.release_tag != '' }}
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release upload "${{ github.event.inputs.release_tag }}" dist/PocketMCR-PC.exe out/PocketMCR-PC-Setup.exe --clobber --repo "${{ github.repository }}"
+        run: gh release upload "${{ github.event.inputs.release_tag }}" out/PocketMCR-*-Setup.exe --clobber --repo "${{ github.repository }}"

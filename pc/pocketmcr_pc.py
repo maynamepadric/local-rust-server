@@ -508,7 +508,7 @@ def build_ui(root):
     if aname not in ACCENTS: aname = "Yeşil"
     T = dict(zip(("acc", "on", "deep"), ACCENTS[aname]))
     reg = []
-    root.title("Pocket MCR PC " + VERSION); root.geometry("1100x680"); root.minsize(900, 560); root.configure(bg=BG)
+    root.title("Pocket MC R " + VERSION); root.geometry("1100x680"); root.minsize(900, 560); root.configure(bg=BG)
     for fn in ("TkDefaultFont", "TkTextFont", "TkMenuFont"):
         try: tkfont.nametofont(fn).configure(family=F, size=10)
         except Exception: pass

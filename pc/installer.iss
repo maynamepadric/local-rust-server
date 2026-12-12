@@ -1,18 +1,18 @@
 ; Pocket MCR PC kurulum sihirbazı (Inno Setup 6). Yönetici izni gerekmez; kullanıcı klasörüne kurulur.
-#define AppName "Pocket MCR PC"
-#define AppVer "0.1.4.1"
+#define AppName "Pocket MC R"
+#define AppVer "1.0.0-pre"
 [Setup]
 AppId={{6C1F2B7E-5D3A-4B8E-9A41-7E0C2B6D9F10}
 AppName={#AppName}
 AppVersion={#AppVer}
 AppPublisher=Pocket MCR
-DefaultDirName={localappdata}\Programs\Pocket MCR
-DefaultGroupName=Pocket MCR
+DefaultDirName={localappdata}\Programs\Pocket MC R
+DefaultGroupName=Pocket MC R
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir=..\out
-OutputBaseFilename=PocketMCR-PC-Setup
+OutputBaseFilename=PocketMCR-{#AppVer}-Setup
 SetupIconFile=icon.ico
 UninstallDisplayIcon={app}\PocketMCR-PC.exe
 LicenseFile=terms-tr.txt
@@ -27,8 +27,8 @@ Name: "desktopicon"; Description: "Masaüstüne kısayol oluştur"; GroupDescrip
 [Files]
 Source: "..\dist\PocketMCR-PC.exe"; DestDir: "{app}"; Flags: ignoreversion
 [Icons]
-Name: "{autoprograms}\Pocket MCR"; Filename: "{app}\PocketMCR-PC.exe"
-Name: "{autodesktop}\Pocket MCR"; Filename: "{app}\PocketMCR-PC.exe"; Tasks: desktopicon
+Name: "{autoprograms}\Pocket MC R"; Filename: "{app}\PocketMCR-PC.exe"
+Name: "{autodesktop}\Pocket MC R"; Filename: "{app}\PocketMCR-PC.exe"; Tasks: desktopicon
 [Run]
 Filename: "{app}\PocketMCR-PC.exe"; Description: "Pocket MCR PC'yi şimdi aç"; Flags: nowait postinstall skipifsilent
 [Code]
