@@ -15,7 +15,7 @@ on:
 jobs:
   smoke:
     runs-on: windows-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - name: Kurulum
         shell: powershell
@@ -39,13 +39,20 @@ jobs:
         run: |
           call "%SUN%\bin\sunrise-server.cmd" config set server.online_mode=false --dir "%RUNNER_TEMP%\srv"
           echo EXIT: %ERRORLEVEL%
+      - name: oyun dosyalarini hazirla (sunrise-prepare --server)
+        shell: cmd
+        run: |
+          call "%SUN%\bin\sunrise-prepare.cmd" --server --output "%RUNNER_TEMP%\srv\resources"
+          echo EXIT: %ERRORLEVEL%
+          dir "%RUNNER_TEMP%\srv\resources"
       - name: run 60 sn, sonra stop
         shell: powershell
         run: |
           $srv = Join-Path $env:RUNNER_TEMP "srv"
-          $p = Start-Process -FilePath "cmd.exe" -ArgumentList "/c `"$env:SUN\bin\sunrise-server.cmd`" run --dir `"$srv`" > `"$srv\run.log`" 2>&1" -PassThru
-          Start-Sleep -Seconds 60
-          Get-Content "$srv\run.log" -Tail 40
+          $p = Start-Process -FilePath "$env:SUN\bin\sunrise-server.cmd" -ArgumentList "run","--dir",$srv -RedirectStandardOutput "$srv\run.log" -RedirectStandardError "$srv\run.err" -PassThru -NoNewWindow
+          Start-Sleep -Seconds 90
+          Write-Host "--- run.log"; if (Test-Path "$srv\run.log") { Get-Content "$srv\run.log" -Tail 40 }
+          Write-Host "--- run.err"; if (Test-Path "$srv\run.err") { Get-Content "$srv\run.err" -Tail 40 }
           Write-Host "port 25565 dinleniyor mu:"; (Test-NetConnection -ComputerName 127.0.0.1 -Port 25565).TcpTestSucceeded
           & cmd /c "`"$env:SUN\bin\sunrise-server.cmd`" stop --dir `"$srv`""
           Write-Host "STOP EXIT: $LASTEXITCODE"

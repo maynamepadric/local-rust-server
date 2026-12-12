@@ -52,6 +52,10 @@ def installed():
 def inited():
     return os.path.isfile(os.path.join(SRV, "server.toml"))
 
+def prepared():
+    d = os.path.join(SRV, "resources")
+    return os.path.isdir(d) and bool(os.listdir(d))
+
 def port_free(p):
     s = socket.socket(); s.settimeout(1)
     try: s.bind(("0.0.0.0", int(p))); return True
@@ -122,10 +126,10 @@ class App:
     def refresh(self):
         run = self.running()
         if not installed(): self.status.set("Motor kurulu değil")
-        elif not inited(): self.status.set("Sunucu henüz hazırlanmadı")
+        elif not inited() or not prepared(): self.status.set("Sunucu henüz hazırlanmadı")
         else: self.status.set("Çalışıyor" if run else "Durdu")
-        self.btn_setup.configure(state="normal" if not self.busy and (not installed() or not inited()) else "disabled")
-        self.btn_start.configure(state="normal" if not self.busy and not run and inited() else "disabled")
+        self.btn_setup.configure(state="normal" if not self.busy and (not installed() or not inited() or not prepared()) else "disabled")
+        self.btn_start.configure(state="normal" if not self.busy and not run and inited() and prepared() else "disabled")
         self.btn_stop.configure(state="normal" if run else "disabled")
         self.addr.set("Adres (aynı ağ): %s:%s" % (local_ip(), self.port()))
 
@@ -179,11 +183,16 @@ class App:
                 if code != 0 or not inited(): raise RuntimeError("Hazırlık başarısız (kod %s)" % code)
                 run_cmd(sun("config", "set", "server.online_mode=false", "--dir", SRV), self.log)
                 c = cfg(); c["owner"] = nm; save_cfg(c)
+            if not prepared():
+                self.log("[Hazırlık] Oyun dosyaları hazırlanıyor: Mojang'ın sunucu dosyası indirilir, birkaç dakika sürebilir…")
+                out = os.path.join(SRV, "resources")
+                code = run_cmd(["cmd", "/c", os.path.join(SUN, "bin", "sunrise-prepare.cmd"), "--server", "--output", out], self.log)
+                if code != 0 or not prepared(): raise RuntimeError("Oyun dosyası hazırlama başarısız (kod %s). Günlükteki son satırlara bakın." % code)
             self.log("[Tamam] Hazır. Başlat'a basabilirsiniz.")
         self.bg(work)
 
     def start(self):
-        if self.running() or not inited(): return
+        if self.running() or not inited() or not prepared(): return
         kill_orphan()
         run_cmd(sun("stop", "--dir", SRV), lambda l: None)
         pt = int(self.port())
