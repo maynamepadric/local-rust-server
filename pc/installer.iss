@@ -1,6 +1,6 @@
 ; Pocket MCR PC kurulum sihirbazı (Inno Setup 6). Yönetici izni gerekmez; kullanıcı klasörüne kurulur.
 #define AppName "Pocket MC R"
-#define AppVer "1.0.0-pre"
+#define AppVer "1.4.2"
 [Setup]
 AppId={{6C1F2B7E-5D3A-4B8E-9A41-7E0C2B6D9F10}
 AppName={#AppName}
@@ -26,6 +26,7 @@ Name: "turkish"; MessagesFile: "compiler:Languages\Turkish.isl"
 Name: "desktopicon"; Description: "Masaüstüne kısayol oluştur"; GroupDescription: "Ek görevler:"
 [Files]
 Source: "..\dist\PocketMCR-PC.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\pocketmc-tail.exe"; DestDir: "{app}"; Flags: ignoreversion
 [Icons]
 Name: "{autoprograms}\Pocket MC R"; Filename: "{app}\PocketMCR-PC.exe"
 Name: "{autodesktop}\Pocket MC R"; Filename: "{app}\PocketMCR-PC.exe"; Tasks: desktopicon

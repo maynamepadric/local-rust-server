@@ -7,7 +7,7 @@ import tkinter as tk
 from tkinter import ttk, messagebox, simpledialog, filedialog
 import tkinter.font as tkfont
 
-VERSION = "1.0.0-pre"
+VERSION = "1.4.2"
 ENG_TAG = "pocket-mcr-win-0.1.4.1"
 ENG_URL = "https://github.com/maynamepadric/local-rust-server/releases/download/pocket-mcr-engine-win-0.1.4.1/pocket-mcr-win-0.1.4.1.zip"
 ENG_SHA256 = "01392cc0973eb14b2005a98fe35ecd6e09538f34da1e5212dc7a61b07402987a"
@@ -1023,6 +1023,16 @@ def build_ui(root):
         except Exception as e: messagebox.showerror("Pocket MCR", str(e))
     tbtn.configure(command=tun_toggle)
 
+    try:
+        import tailpc
+        TAILH = tailpc.build(p4, dict(card=card, L=L, eyebrow=eyebrow, clip=clip, notify=notify, cfg=cfg, save_cfg=save_cfg,
+            running=lambda: srv.running, port=lambda: int(read_props().get("server-port", "25565") or 25565),
+            PANEL=PANEL, FG=FG, MUTED=MUTED, AMBER=AMBER, F=F, RED=RED, LINE=LINE, DARK=DARK, ACC=T["acc"], ON=T["on"], root=root,
+            exe=os.path.join(os.path.dirname(sys.executable) if getattr(sys, "frozen", False) else os.path.dirname(os.path.abspath(__file__)), "pocketmc-tail.exe"),
+            dir=os.path.join(APP, "tail")))
+    except Exception as e_:
+        TAILH = None; L(p4, "Tailscale bölümü yüklenemedi: %s" % e_, 9, color=AMBER).pack(fill="x", padx=14)
+
     fc = card(p4); fc.pack(fill="x", padx=14, pady=(0, 14))
     fh = tk.Frame(fc, bg=PANEL); fh.pack(fill="x", padx=16, pady=(12, 0))
     eyebrow(fh, "POCKETMC FOR PLAYERS").pack(side="left")
@@ -1219,6 +1229,9 @@ def build_ui(root):
                 time.sleep(0.1)
             if srv.running: kill_pid(srv.p.pid)
         try: os.remove(PIDF)
+        except Exception: pass
+        try:
+            if TAILH: TAILH["quit"]()
         except Exception: pass
         tun.stop(); relay.stop()
         if relay.enabled():
