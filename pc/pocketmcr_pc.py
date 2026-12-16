@@ -1097,7 +1097,7 @@ def build_ui(root):
     def mk_sc():
         if pcfix.is_installed("Pocket MC R") or not getattr(sys, "frozen", False):
             ok, m = pcfix.make_shortcut("Pocket MC R"); messagebox.showinfo("Pocket MCR", m); return
-        ok, m, dst = pcfix.install_self("Pocket MC R", "PocketMCR.exe"); messagebox.showinfo("Pocket MCR", m)
+        ok, m, dst = pcfix.install_self("Pocket MC R", "PocketMCR.exe", APP); messagebox.showinfo("Pocket MCR", m)
         if ok and dst: pcfix.relaunch(dst); root.destroy()
     ttk.Button(ac, text=("Masaüstü kısayolu ekle" if pcfix.is_installed("Pocket MC R") else "Bu bilgisayara kur (kısayol + Başlat menüsü)"), command=mk_sc).pack(anchor="w", padx=16, pady=(4, 0))
     def net_diag(btn=None):
@@ -1259,8 +1259,9 @@ def main():
     def _cg(k): return cfg().get(k)
     def _cs(k, v): c = cfg(); c[k] = v; save_cfg(c)
     try:
-        if pcfix.offer_install(root, "Pocket MC R", "PocketMCR.exe", _cg, _cs): root.destroy(); return
+        if pcfix.offer_install(root, "Pocket MC R", "PocketMCR.exe", _cg, _cs, APP): root.destroy(); return
     except Exception: pass
+    pcfix.start_update_check(root, "Pocket MC R", VERSION, "maynamepadric/local-rust-server", "pocketmcr-v", _cg, _cs)
     root.mainloop()
 
 

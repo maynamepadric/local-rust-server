@@ -31,7 +31,11 @@ Source: "..\pocketmc-tail.exe"; DestDir: "{app}"; Flags: ignoreversion
 Name: "{autoprograms}\Pocket MC R"; Filename: "{app}\PocketMCR.exe"
 Name: "{autodesktop}\Pocket MC R"; Filename: "{app}\PocketMCR.exe"; Tasks: desktopicon
 [Run]
+Filename: "{app}\PocketMCR.exe"; Flags: nowait runasoriginaluser skipifnotsilent
 Filename: "{app}\PocketMCR.exe"; Description: "Pocket MCR PC'yi şimdi aç"; Flags: nowait postinstall skipifsilent
+[UninstallRun]
+Filename: "{sys}\taskkill.exe"; Parameters: "/f /im pocketmc-tail.exe"; Flags: runhidden; RunOnceId: "StopSide"
+Filename: "{sys}\taskkill.exe"; Parameters: "/f /im PocketMCR.exe"; Flags: runhidden; RunOnceId: "StopApp"
 [Code]
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
@@ -42,7 +46,13 @@ begin
   end;
 end;
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+var D: String;
 begin
   if CurUninstallStep = usPostUninstall then
-    MsgBox('Sunucu dünyalarınız ve ayarlarınız silinmedi: ' + ExpandConstant('{localappdata}\PocketMCR') + #13#10 + 'Tamamen kaldırmak için o klasörü elle silebilirsiniz.', mbInformation, MB_OK);
+  begin
+    D := ExpandConstant('{localappdata}\PocketMCR');
+    if DirExists(D) then
+      if MsgBox('Pocket MC R kaldırıldı.' + #13#10 + #13#10 + 'Sunucu dünyalarınız, ayarlarınız, indirilen Java ve oyun dosyaları da silinsin mi?' + #13#10 + D + #13#10 + #13#10 + 'EVET: her şey silinir (dünyalar dahil, geri alınamaz)' + #13#10 + 'HAYIR: veriler kalır, yeniden kurunca devam edersiniz', mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES then
+        DelTree(D, True, True, True);
+  end;
 end;
