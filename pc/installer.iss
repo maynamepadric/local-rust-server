@@ -14,7 +14,7 @@ ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir=..\out
 OutputBaseFilename=PocketMCR-{#AppVer}-Setup
 SetupIconFile=icon.ico
-UninstallDisplayIcon={app}\PocketMCR-PC.exe
+UninstallDisplayIcon={app}\PocketMCR.exe
 LicenseFile=terms-tr.txt
 Compression=lzma2
 SolidCompression=yes
@@ -25,13 +25,13 @@ Name: "turkish"; MessagesFile: "compiler:Languages\Turkish.isl"
 [Tasks]
 Name: "desktopicon"; Description: "Masaüstüne kısayol oluştur"; GroupDescription: "Ek görevler:"
 [Files]
-Source: "..\dist\PocketMCR-PC.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\dist\PocketMCR.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\pocketmc-tail.exe"; DestDir: "{app}"; Flags: ignoreversion
 [Icons]
-Name: "{autoprograms}\Pocket MC R"; Filename: "{app}\PocketMCR-PC.exe"
-Name: "{autodesktop}\Pocket MC R"; Filename: "{app}\PocketMCR-PC.exe"; Tasks: desktopicon
+Name: "{autoprograms}\Pocket MC R"; Filename: "{app}\PocketMCR.exe"
+Name: "{autodesktop}\Pocket MC R"; Filename: "{app}\PocketMCR.exe"; Tasks: desktopicon
 [Run]
-Filename: "{app}\PocketMCR-PC.exe"; Description: "Pocket MCR PC'yi şimdi aç"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\PocketMCR.exe"; Description: "Pocket MCR PC'yi şimdi aç"; Flags: nowait postinstall skipifsilent
 [Code]
 procedure CurStepChanged(CurStep: TSetupStep);
 begin

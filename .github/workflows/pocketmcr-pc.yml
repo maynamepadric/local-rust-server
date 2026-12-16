@@ -35,7 +35,7 @@ jobs:
       - name: PyInstaller
         run: |
           pip install pyinstaller certifi
-          pyinstaller --onefile --windowed --name PocketMCR-PC --icon pc/icon.ico --add-data "pc/icon.ico;." --add-data "pc/icon.png;." --add-data "pocketmc-tail.exe;." --collect-data certifi --paths pc --hidden-import tailpc --hidden-import pcfix pc/pocketmcr_pc.py
+          pyinstaller --onefile --windowed --name PocketMCR --icon pc/icon.ico --add-data "pc/icon.ico;." --add-data "pc/icon.png;." --add-data "pocketmc-tail.exe;." --collect-data certifi --paths pc --hidden-import tailpc --hidden-import pcfix pc/pocketmcr_pc.py
       - name: Inno Setup
         shell: pwsh
         run: |
@@ -45,9 +45,9 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit 1 }
       - uses: actions/upload-artifact@v4
         with:
-          name: PocketMCR-PC
+          name: PocketMCR
           path: |
-            dist/PocketMCR-PC.exe
+            dist/PocketMCR.exe
             out/*-Setup.exe
       - name: Release'e ekle
         if: ${{ github.event.inputs.release_tag != '' }}
