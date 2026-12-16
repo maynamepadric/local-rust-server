@@ -6,6 +6,7 @@ import os, sys, re, json, math, queue, socket, subprocess, threading, time, hash
 import tkinter as tk
 from tkinter import ttk, messagebox, simpledialog, filedialog
 import tkinter.font as tkfont
+import pcfix
 
 VERSION = "1.4.2"
 ENG_TAG = "pocket-mcr-win-0.1.4.1"
@@ -172,19 +173,11 @@ def http(url, timeout=30):
     return urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=timeout)
 
 def download(url, dest, cb, sha256=None, sha1=None):
-    os.makedirs(os.path.dirname(dest), exist_ok=True)
-    tmp = dest + ".part"
-    h256, h1 = hashlib.sha256(), hashlib.sha1()
-    with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=60) as r, open(tmp, "wb") as f:
-        total = int(r.headers.get("Content-Length") or 0); got = 0; last = 0
-        while True:
-            b = r.read(256 * 1024)
-            if not b: break
-            f.write(b); h256.update(b); h1.update(b); got += len(b)
-            if total and time.time() - last > 0.3: cb(got / total); last = time.time()
-    if sha256 and h256.hexdigest() != sha256: os.remove(tmp); raise RuntimeError("İndirilen dosya doğrulanamadı (sha256). Tekrar deneyin.")
-    if sha1 and h1.hexdigest() != sha1: os.remove(tmp); raise RuntimeError("İndirilen dosya doğrulanamadı (sha1). Tekrar deneyin.")
-    os.replace(tmp, dest); cb(1.0)
+    # kaldığı yerden devam eder, bağlantı kopunca yeniden dener, sha doğrular (pcfix.fetch)
+    def note(m):
+        try: log(m)
+        except Exception: pass
+    pcfix.fetch(url, dest, cb, sha256=sha256, sha1=sha1, note=note)
 
 def dsize(p):
     if os.path.isfile(p): return os.path.getsize(p)
@@ -1028,7 +1021,7 @@ def build_ui(root):
         TAILH = tailpc.build(p4, dict(card=card, L=L, eyebrow=eyebrow, clip=clip, notify=notify, cfg=cfg, save_cfg=save_cfg,
             running=lambda: srv.running, port=lambda: int(read_props().get("server-port", "25565") or 25565),
             PANEL=PANEL, FG=FG, MUTED=MUTED, AMBER=AMBER, F=F, RED=RED, LINE=LINE, DARK=DARK, ACC=T["acc"], ON=T["on"], root=root,
-            exe=os.path.join(os.path.dirname(sys.executable) if getattr(sys, "frozen", False) else os.path.dirname(os.path.abspath(__file__)), "pocketmc-tail.exe"),
+            exe=pcfix.find_side(),
             dir=os.path.join(APP, "tail")))
     except Exception as e_:
         TAILH = None; L(p4, "Tailscale bölümü yüklenemedi: %s" % e_, 9, color=AMBER).pack(fill="x", padx=14)
@@ -1101,6 +1094,12 @@ def build_ui(root):
     ttk.Checkbutton(gc, text="Windows bildirimleri (pencere arka plandayken)", variable=nf, command=set_notify).pack(anchor="w", padx=16, pady=(0, 12))
     ac = card(lcol); ac.pack(fill="x", pady=(0, 8)); eyebrow(ac, "HAKKINDA").pack(fill="x", padx=16, pady=(12, 4))
     L(ac, "Pocket MCR PC " + VERSION, 11, True).pack(fill="x", padx=16)
+    def mk_sc():
+        if pcfix.is_installed("Pocket MC R") or not getattr(sys, "frozen", False):
+            ok, m = pcfix.make_shortcut("Pocket MC R"); messagebox.showinfo("Pocket MCR", m); return
+        ok, m, dst = pcfix.install_self("Pocket MC R", "PocketMCR-PC.exe"); messagebox.showinfo("Pocket MCR", m)
+        if ok and dst: pcfix.relaunch(dst); root.destroy()
+    ttk.Button(ac, text=("Masaüstü kısayolu ekle" if pcfix.is_installed("Pocket MC R") else "Bu bilgisayara kur (kısayol + Başlat menüsü)"), command=mk_sc).pack(anchor="w", padx=16, pady=(4, 0))
     L(ac, "Sunrise tabanlıdır: github.com/sunrise-org/sunrise\nResmî bir Minecraft veya Sunrise ürünü değildir.", 9, color=MUTED, wraplength=380, justify="left").pack(fill="x", padx=16, pady=(2, 8))
     def reinstall():
         if srv.running or busy["v"]: messagebox.showinfo("Pocket MCR", "Önce sunucuyu durdurun / işlemin bitmesini bekleyin."); return
@@ -1244,10 +1243,15 @@ def build_ui(root):
 
 def main():
     root = tk.Tk(); root.withdraw()
-    try: root.iconbitmap(os.path.join(getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__))), "icon.ico"))
-    except Exception: pass
+    pcfix.set_icon(root)
     if not terms_gate(root): root.destroy(); return
-    root.deiconify(); build_ui(root); root.mainloop()
+    root.deiconify(); build_ui(root)
+    def _cg(k): return cfg().get(k)
+    def _cs(k, v): c = cfg(); c[k] = v; save_cfg(c)
+    try:
+        if pcfix.offer_install(root, "Pocket MC R", "PocketMCR-PC.exe", _cg, _cs): root.destroy(); return
+    except Exception: pass
+    root.mainloop()
 
 
 if __name__ == "__main__":
