@@ -52,7 +52,7 @@ def fetch(url, dest, cb=None, sha256=None, sha1=None, tries=10, note=None, heade
             req_h = dict(hd)
             if have: req_h["Range"] = "bytes=%d-" % have
             try:
-                r = urllib.request.urlopen(urllib.request.Request(url, headers=req_h), timeout=90)
+                r = urllib.request.urlopen(urllib.request.Request(url, headers=req_h), timeout=25)
             except urllib.error.HTTPError as e:
                 if e.code == 416 and have:        # dosya zaten tam inmiş olabilir
                     r = None
@@ -69,7 +69,7 @@ def fetch(url, dest, cb=None, sha256=None, sha1=None, tries=10, note=None, heade
                     with open(tmp, mode) as f:
                         last = 0
                         while True:
-                            b = r.read(256 * 1024)
+                            b = r.read(64 * 1024)
                             if not b: break
                             f.write(b); got += len(b)
                             if cb and total and time.time() - last > 0.3:
@@ -98,7 +98,12 @@ def fetch(url, dest, cb=None, sha256=None, sha1=None, tries=10, note=None, heade
             wait = min(2 ** attempt, 20)
             if note: note("Bağlantı koptu, %d sn sonra kaldığı yerden devam (%d/%d)…" % (wait, attempt, tries))
             time.sleep(wait)
-    raise RuntimeError("İndirilemedi (bağlantıyı kontrol edin; yarım dosya saklandı, tekrar denerseniz kaldığı yerden devam eder): %s" % err)
+    hint = ""
+    if "CERTIFICATE" in str(err).upper():
+        hint = "\nOkul/iş ağı güvenli bağlantıyı denetliyor olabilir (kendi sertifikasıyla). Telefon hotspotu ile deneyin."
+    elif isinstance(err, (socket.timeout, TimeoutError)) or "timed out" in str(err):
+        hint = "\nAğ takılıyor ya da bu adres engelli olabilir: 'Ağ tanılama' ile bakın, olmazsa telefon hotspotu deneyin."
+    raise RuntimeError("İndirilemedi (yarım dosya saklandı, tekrar denerseniz kaldığı yerden devam eder): %s%s" % (err, hint))
 
 
 def set_icon(root):
@@ -218,3 +223,43 @@ def offer_install(root, name, exe_name, cfg_get, cfg_set):
         try: relaunch(dst); return True
         except Exception as e: messagebox.showwarning(name, "Kurulu kopya başlatılamadı, kısayoldan açın: %s" % e)
     return False
+
+
+# ---------- ağ tanılama (okul / iş ağı) ----------
+HOSTS = [("GitHub (motor/uygulama)", "https://github.com"), ("GitHub dosyaları", "https://objects.githubusercontent.com"),
+         ("Java (Adoptium)", "https://api.adoptium.net"), ("Minecraft (Mojang)", "https://piston-meta.mojang.com"),
+         ("Fabric", "https://meta.fabricmc.net"), ("Modrinth (modlar)", "https://api.modrinth.com"),
+         ("Tailscale", "https://controlplane.tailscale.com")]
+
+
+def diagnose(timeout=8):
+    """Gerekli sitelere erişimi paralel dener. Döndürür: [(ad, ok, ayrıntı)]"""
+    import threading
+    res = [None] * len(HOSTS)
+
+    def one(i, name, url):
+        t0 = time.time()
+        try:
+            urllib.request.urlopen(urllib.request.Request(url, headers=UA, method="HEAD"), timeout=timeout).close()
+            res[i] = (name, True, "%d ms" % int((time.time() - t0) * 1000))
+        except urllib.error.HTTPError as e:
+            res[i] = (name, True, "ulaşıldı (HTTP %d)" % e.code)      # sunucu cevap verdi = engel yok
+        except Exception as e:
+            m = str(getattr(e, "reason", e))
+            if "CERTIFICATE" in m.upper(): m = "sertifika hatası (ağ trafiği denetleniyor olabilir)"
+            elif "timed out" in m: m = "zaman aşımı (engelli olabilir)"
+            res[i] = (name, False, m[:90])
+    th = [threading.Thread(target=one, args=(i, n, u), daemon=True) for i, (n, u) in enumerate(HOSTS)]
+    [t.start() for t in th]; [t.join(timeout + 3) for t in th]
+    return [r or (HOSTS[i][0], False, "yanıt yok") for i, r in enumerate(res)]
+
+
+def diagnose_text():
+    rows = diagnose()
+    t = "\n".join(("✓ " if ok else "✗ ") + n + " - " + d for n, ok, d in rows)
+    bad = [n for n, ok, d in rows if not ok]
+    if bad:
+        t += "\n\nEngellenen adresler var. Okul/iş ağı bunları kapatmış olabilir: telefon hotspotu ile deneyin ya da ağ yöneticisinden bu adreslere izin isteyin."
+    else:
+        t += "\n\nTüm adreslere erişiliyor. Yavaşsa indirme kaldığı yerden devam eder."
+    return t

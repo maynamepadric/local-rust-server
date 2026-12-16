@@ -1100,6 +1100,16 @@ def build_ui(root):
         ok, m, dst = pcfix.install_self("Pocket MC R", "PocketMCR-PC.exe"); messagebox.showinfo("Pocket MCR", m)
         if ok and dst: pcfix.relaunch(dst); root.destroy()
     ttk.Button(ac, text=("Masaüstü kısayolu ekle" if pcfix.is_installed("Pocket MC R") else "Bu bilgisayara kur (kısayol + Başlat menüsü)"), command=mk_sc).pack(anchor="w", padx=16, pady=(4, 0))
+    def net_diag(btn=None):
+        if btn: btn.configure(state="disabled", text="Denetleniyor…")
+        def w():
+            t = pcfix.diagnose_text()
+            def show():
+                if btn: btn.configure(state="normal", text="Ağ tanılama")
+                messagebox.showinfo("Ağ tanılama", t)
+            root.after(0, show)
+        threading.Thread(target=w, daemon=True).start()
+    _nb = ttk.Button(ac, text="Ağ tanılama"); _nb.configure(command=lambda: net_diag(_nb)); _nb.pack(anchor="w", padx=16, pady=(4, 0))
     L(ac, "Sunrise tabanlıdır: github.com/sunrise-org/sunrise\nResmî bir Minecraft veya Sunrise ürünü değildir.", 9, color=MUTED, wraplength=380, justify="left").pack(fill="x", padx=16, pady=(2, 8))
     def reinstall():
         if srv.running or busy["v"]: messagebox.showinfo("Pocket MCR", "Önce sunucuyu durdurun / işlemin bitmesini bekleyin."); return
